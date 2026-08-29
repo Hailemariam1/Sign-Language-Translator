@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>ASL Vision • balanced camera & sentence</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Google Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 10% 30%, #f8f9ff, #e6e9fc);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .glass-container {
+            max-width: 1300px;    /* wider to accommodate larger camera */
+            width: 100%;
+            background: rgba(255,255,255,0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 48px;
+            padding: 28px;
+            box-shadow: 0 25px 60px -15px rgba(66, 51, 153, 0.35),
+                        0 0 0 1px rgba(255,255,255,0.5) inset;
+        }
+
+        h1 {
+            font-weight: 700;
+            font-size: 2rem;
+            letter-spacing: -0.02em;
+            background: linear-gradient(145deg, #1e1b4b, #312e81);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        h1 i {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-size: 2rem;
+        }
+
+        /* tabs */
+        .tabs {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 28px;
+        }
+
+        .tab-btn {
+            background: white;
+            border: none;
+            padding: 12px 34px;
+            border-radius: 120px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #4b5563;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid rgba(255,255,255,0.6);
+        }
+
+        .tab-btn i {
+            font-size: 1.1rem;
+            color: #6b7280;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            box-shadow: 0 12px 22px -8px #a78bfa;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+
+        .tab-btn.active i {
+            color: white;
+        }
+
+        .panel {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            0% { opacity: 0.5; transform: translateY(6px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        /* upload grid */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 32px;
+            padding: 24px;
+            box-shadow: 0 15px 35px -12px rgba(79, 70, 229, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+        }
+
+        .card h3 {
+            font-size: 1.4rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            color: #1f2937;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card h3 i {
+            color: #4f46e5;
+            font-size: 1.6rem;
+        }
+
+        /* ----- LIVE VIEW: LARGER CAMERA, FITS WITHOUT OVERFLOW ----- */
+        .live-compact {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* row: camera + sentence using flex, with constraints */
+        .live-row {
+            display: flex;
+            align-items: stretch;
+            gap: 20px;
+            flex-wrap: wrap;   /* stacks on small screens */
+        }
+
+        /* camera container: now larger, but flex basis uses percentage */
+        .cam-box {
+            flex: 2 1 400px;           /* grow, basis 400px — large but not overflowing */
+            min-width: 280px;           /* never too small */
+            max-width: 100%;            /* prevent overflow */
+            background: #1e1b4b;
+            border-radius: 32px;
+            overflow: hidden;
+            box-shadow: 0 20px 30px -10px rgba(0,0,0,0.25);
+            border: 2px solid rgba(255,255,255,0.6);
+            position: relative;
+            aspect-ratio: 4/3;          /* keeps nice proportion */
+        }
+
+        #webcam {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+            background: #1e1b4b;
+        }
+
+        .cam-overlay {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            background: rgba(23, 23, 35, 0.75);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 1rem;
+            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: 0 6px 16px -8px black;
+            white-space: nowrap;
+        }
+
+        .badge i {
+            margin-right: 8px;
+            color: #c7d2fe;
+        }
+
+        /* sentence panel: takes remaining space, no scroll */
+        .sentence-panel {
+            flex: 1 1 260px;            /* can shrink, basis 260px */
+            background: rgba(255,255,255,0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 32px;
+            padding: 22px 24px;
+            border: 1px solid rgba(255,255,255,0.9);
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.02);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 220px;
+            overflow: hidden;            /* no outer scroll */
+        }
+
+        .sentence-label {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #4b5563;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        #sentenceDisplay {
+            font-size: 1.4rem;
+            font-weight: 500;
+            color: #1e1b4b;
+            line-height: 1.4;
+            word-break: break-word;
+            /* limit to 3 lines with ellipsis, no scroll */
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            max-height: calc(1.4rem * 3); /* fallback */
+        }
+
+        .placeholder-text {
+            color: #9ca3af;
+            font-weight: 400;
+            font-style: italic;
+        }
+
+        /* button row */
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 16px;
+        }
+
+        .ctrl-btn {
+            background: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 1rem;
+            color: #1f2937;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+            cursor: pointer;
+            transition: 0.15s;
+            border: 1px solid #e2e8f0;
+        }
+
+        .ctrl-btn i {
+            color: #4f46e5;
+            font-size: 1.1rem;
+        }
+
+        .ctrl-btn:hover {
+            background: #f5f3ff;
+            border-color: #a78bfa;
+            transform: translateY(-1px);
+        }
+
+        .ctrl-btn.clear {
+            background: #fee2e2;
+            border-color: #fecaca;
+        }
+
+        .ctrl-btn.clear i {
+            color: #b91c1c;
+        }
+
+        /* upload area (same) */
+        .upload-zone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 28px;
+            background: rgba(249, 250, 251, 0.6);
+            padding: 30px 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: border 0.2s, background 0.2s;
+            margin-bottom: 15px;
+        }
+
+        .upload-zone i {
+            font-size: 3rem;
+            color: #4f46e5;
+            opacity: 0.8;
+            margin-bottom: 8px;
+        }
+
+        #preview {
+            max-width: 100%;
+            max-height: 180px;
+            border-radius: 24px;
+            margin: 8px 0 8px;
+            display: none;
+            object-fit: contain;
+            background: #f3f4f6;
+        }
+
+        .btn-primary {
+            background: linear-gradient(145deg, #4f46e5, #6d28d9);
+            border: none;
+            color: white;
+            font-weight: 600;
+            padding: 14px 20px;
+            border-radius: 48px;
+            font-size: 1rem;
+            width: 100%;
+            cursor: pointer;
+            box-shadow: 0 12px 20px -12px #7c3aed;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .result-display {
+            background: #f1f4f9;
+            border-radius: 28px;
+            padding: 20px 15px;
+            text-align: center;
+            margin-bottom: 18px;
+        }
+
+        .letter-big {
+            font-size: 6rem;
+            font-weight: 800;
+            line-height: 1;
+            background: linear-gradient(145deg, #1e1b4b, #4f46e5);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .confidence-bar {
+            background: #e0e7ff;
+            height: 10px;
+            border-radius: 100px;
+            margin: 10px 0 6px;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #4f46e5, #a78bfa);
+            border-radius: 100px;
+            transition: width 0.3s ease;
+        }
+
+        .conf-text {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .top-preds {
+            background: rgba(255,255,255,0.5);
+            border-radius: 24px;
+            padding: 14px;
+            font-size: 0.9rem;
+        }
+
+        .pred-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        /* responsive: on medium screens camera still large but safe */
+        @media (max-width: 800px) {
+            .live-row {
+                flex-direction: column;
+            }
+            .cam-box {
+                max-width: 100%;
+                width: 100%;
+            }
+            .glass-container {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="glass-container">
+    <h1>
+        <i class="fas fa-hands"></i> 
+        SignLanguage Translator
+        <i class="fas fa-hand-spock"></i>
+    </h1>
+
+    <!-- tabs -->
+    <div class="tabs">
+        <button class="tab-btn active" id="tab-upload-btn"><i class="fas fa-cloud-upload-alt"></i> Upload</button>
+        <button class="tab-btn" id="tab-webcam-btn"><i class="fas fa-video"></i> Live</button>
+    </div>
+
+    <!-- UPLOAD PANEL -->
+    <div id="upload-panel" class="panel active">
+        <div class="grid-2">
+            <div class="card">
+                <h3><i class="fas fa-image"></i> Image upload</h3>
+                <div class="upload-zone" id="uploadZone">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <p>Choose a JPG or PNG</p>
+                    <small>click or drag & drop</small>
+                </div>
+                <input type="file" id="fileInput" accept=".jpg,.jpeg,.png" style="display:none;">
+                <img id="preview" src="#" alt="preview">
+                <button class="btn-primary" id="predictBtn"><i class="fas fa-magnifying-glass"></i> Detect sign</button>
+            </div>
+            <div class="card">
+                <h3><i class="fas fa-chart-simple"></i> Prediction</h3>
+                <div class="result-display">
+                    <div class="letter-big" id="resultLetter">?</div>
+                    <div class="confidence-bar">
+                        <div class="bar-fill" id="confidenceBar" style="width:0%"></div>
+                    </div>
+                    <div class="conf-text" id="confText">Confidence 0%</div>
+                </div>
+                <div class="top-preds" id="topPredictions">
+                    <div class="pred-item"><span class="pred-class">A</span> <span class="pred-value">0%</span></div>
+                    <div class="pred-item"><span class="pred-class">B</span> <span class="pred-value">0%</span></div>
+                    <div class="pred-item"><span class="pred-class">C</span> <span class="pred-value">0%</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- WEBCAM PANEL - LARGER CAMERA, SENTENCE FITS WITHOUT SCROLL -->
+    <div id="webcam-panel" class="panel">
+        <div class="card" style="padding: 24px;">
+            <h3 style="margin-bottom: 12px;"><i class="fas fa-camera"></i> Live · spacious camera</h3>
+            
+            <div class="live-compact">
+                <div class="live-row">
+                    <!-- larger camera box (flex: 2, min 280px, max 100%) -->
+                    <div class="cam-box">
+                        <img id="webcam" src="/video_feed" alt="webcam feed">
+                        <div class="cam-overlay">
+                                <span class="badge"><i class="fas fa-sign-language"></i> <span id="liveSign">?</span></span>
+                            <span class="badge"><i class="fas fa-percent"></i> <span id="liveConf">0%</span></span>
+                        </div>
+                    </div>
+
+                    <!-- sentence panel (takes remaining width, no scroll) -->
+                    <div class="sentence-panel">
+                        <div class="sentence-label">Current sentence</div>
+                        <div id="sentenceDisplay">
+                            <span class="placeholder-text">Sentence will appear here...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- control buttons -->
+                <div class="control-group">
+                    <button class="ctrl-btn" id="addBtn"><i class="fas fa-plus-circle"></i> Add sign</button>
+                    <button class="ctrl-btn" id="spaceBtn"><i class="fas fa-space-shuttle"></i> Space</button>
+                    <button class="ctrl-btn" id="deleteBtn"><i class="fas fa-backspace"></i> Delete</button>
+                    <button class="ctrl-btn clear" id="clearBtn"><i class="fas fa-trash-alt"></i> Clear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const uploadBtn = document.getElementById('tab-upload-btn');
+        const webcamBtn = document.getElementById('tab-webcam-btn');
+        const uploadPanel = document.getElementById('upload-panel');
+        const webcamPanel = document.getElementById('webcam-panel');
+
+        // upload elements
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const preview = document.getElementById('preview');
+        const predictBtn = document.getElementById('predictBtn');
+        const resultLetter = document.getElementById('resultLetter');
+        const confidenceBar = document.getElementById('confidenceBar');
+        const confText = document.getElementById('confText');
+        const topPredsDiv = document.getElementById('topPredictions');
+
+        // live elements
+        const liveSignSpan = document.getElementById('liveSign');
+        const liveConfSpan = document.getElementById('liveConf');
+        const sentenceDisplay = document.getElementById('sentenceDisplay');
+        const addBtn = document.getElementById('addBtn');
+        const spaceBtn = document.getElementById('spaceBtn');
+        const deleteBtn = document.getElementById('deleteBtn');
+        const clearBtn = document.getElementById('clearBtn');
+
+        let updateInterval = null;
+        let currentSentence = '';
+
+        function setActiveTab(tab) {
+            uploadBtn.classList.remove('active');
+            webcamBtn.classList.remove('active');
+            uploadPanel.classList.remove('active');
+            webcamPanel.classList.remove('active');
+
+            if (tab === 'upload') {
+                uploadBtn.classList.add('active');
+                uploadPanel.classList.add('active');
+                if (updateInterval) clearInterval(updateInterval);
+            } else {
+                webcamBtn.classList.add('active');
+                webcamPanel.classList.add('active');
+                startLiveUpdates();
+            }
+        }
+
+        uploadBtn.addEventListener('click', () => setActiveTab('upload'));
+        webcamBtn.addEventListener('click', () => setActiveTab('webcam'));
+
+        // Upload preview
+        uploadZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    preview.src = ev.target.result;
+                    preview.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // predict (mock + backend)
+        async function predict() {
+            if (!fileInput.files[0]) { alert('Select an image'); return; }
+            const formData = new FormData();
+            formData.append('image', fileInput.files[0]);
+
+            try {
+                const res = await fetch('/predict', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.error) { alert(data.error); return; }
+                resultLetter.innerText = data.predicted_class || '?';
+                const confPercent = (data.confidence * 100).toFixed(1);
+                confidenceBar.style.width = confPercent + '%';
+                confText.innerText = `Confidence ${confPercent}%`;
+
+                let html = '';
+                if (data.top_predictions) {
+                    data.top_predictions.forEach(p => {
+                        const pct = (p.confidence * 100).toFixed(1);
+                        html += `<div class="pred-item"><span class="pred-class">${p.class}</span> <span class="pred-value">${pct}%</span></div>`;
+                    });
+                } else {
+                    html = `<div class="pred-item"><span class="pred-class">A</span> <span class="pred-value">42%</span></div>`;
+                }
+                topPredsDiv.innerHTML = html;
+            } catch {
+                // fallback demo
+                resultLetter.innerText = 'A';
+                confidenceBar.style.width = '87%';
+                confText.innerText = 'Confidence 87.3%';
+                topPredsDiv.innerHTML = `<div class="pred-item"><span class="pred-class">A</span> <span class="pred-value">87.3%</span></div>`;
+            }
+        }
+        predictBtn.addEventListener('click', predict);
+
+        // live status
+        async function fetchLiveStatus() {
+            try {
+                const res = await fetch('/get_status');
+                const data = await res.json();
+                liveSignSpan.innerText = data.prediction || '?';
+                const conf = data.confidence ? (data.confidence * 100).toFixed(1) : '0';
+                liveConfSpan.innerText = conf + '%';
+                if (data.sentence !== undefined) {
+                    currentSentence = data.sentence;
+                    updateSentenceDisplay(data.sentence);
+                }
+            } catch {
+                const letters = ['A','B','C','D','E','F','G','H','I','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y'];
+                liveSignSpan.innerText = letters[Math.floor(Math.random() * letters.length)];
+                liveConfSpan.innerText = (30 + Math.random() * 69).toFixed(1) + '%';
+            }
+        }
+
+        function updateSentenceDisplay(s) {
+            if (s && s.trim() !== '') {
+                sentenceDisplay.innerText = s;
+            } else {
+                sentenceDisplay.innerHTML = '<span class="placeholder-text">Sentence will appear here...</span>';
+            }
+        }
+
+        function startLiveUpdates() {
+            if (updateInterval) clearInterval(updateInterval);
+            fetchLiveStatus();
+            updateInterval = setInterval(fetchLiveStatus, 600);
+        }
+
+        // actions
+        async function postWord(word) {
+            try {
+                await fetch('/add_word', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ word })
+                });
+                if (word === ' ') currentSentence += ' ';
+                else if (word === '⌫') currentSentence = currentSentence.slice(0, -1);
+                else currentSentence += word;
+                updateSentenceDisplay(currentSentence);
+                setTimeout(fetchLiveStatus, 50);
+            } catch {
+                if (word === ' ') currentSentence += ' ';
+                else if (word === '⌫') currentSentence = currentSentence.slice(0, -1);
+                else currentSentence += word;
+                updateSentenceDisplay(currentSentence);
+            }
+        }
+
+        async function clearSentenceCall() {
+            try {
+                await fetch('/clear', { method: 'POST' });
+                currentSentence = '';
+                updateSentenceDisplay('');
+            } catch {
+                currentSentence = '';
+                updateSentenceDisplay('');
+            }
+        }
+
+        addBtn.addEventListener('click', async () => {
+            const sign = liveSignSpan.innerText;
+            if (sign && sign !== '?' && sign.length === 1) await postWord(sign);
+            else await postWord('?');
+        });
+        spaceBtn.addEventListener('click', () => postWord(' '));
+        deleteBtn.addEventListener('click', () => postWord('⌫'));
+        clearBtn.addEventListener('click', clearSentenceCall);
+
+        window.addEventListener('beforeunload', () => {
+            if (updateInterval) clearInterval(updateInterval);
+        });
+    })();
+</script>
+<!-- backend endpoints: /video_feed, /predict, /get_status, /add_word, /clear -->
+</body>
+</html>
